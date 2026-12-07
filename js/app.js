@@ -1,9 +1,7 @@
 // Baby Ledger — one-tap baby tracker. Static ES module, no build.
 // Storage: same Supabase project/table as Iron Ledger (public.docs, RLS per user).
 // One row per event (path "baby/e/<id>") so two phones on the same account never overwrite each other.
-const { createClient } = window.supabase;
-const sb = createClient("https://ovdxieptkljrixettwtl.supabase.co", "sb_publishable_T0jauEV64eaNkIHNIjCTOg_i4-pT72q",
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+// Storage: this device only (localStorage). No account, no server.
 
 /* ---------------- i18n ---------------- */
 const I = {
@@ -47,40 +45,11 @@ const ck = () => "bl-cache-" + S.uid;
 const saveCache = () => { try { localStorage.setItem(ck(), JSON.stringify({ ev: S.ev, dirty: [...S.dirty] })); } catch { } };
 const setStatus = s => { S.status = s; const el = document.getElementById("sync"); if (el) el.textContent = statusText(); };
 const statusText = () => ({ synced: "✓ " + t("synced"), syncing: t("syncing"), pending: t("syncing"), offline: t("offline"), "offline-pending": t("offline"), error: t("errorS") })[S.status] || "";
-async function pull() {
-  if (!navigator.onLine) return setStatus("offline");
-  try {
-    setStatus("syncing"); let from = 0, changed = false;
-    for (;;) {
-      const { data, error } = await sb.from("docs").select("path,data,u").like("path", "baby/%").range(from, from + 999);
-      if (error) throw error;
-      for (const r of data) {
-        if (r.path === "baby/settings") { if ((+r.u || 0) > (P.su || 0) && !S.dirty.has("settings")) { P.name = r.data.name; P.amt = r.data.amt; P.su = +r.u; savePrefs(); changed = true; } continue; }
-        const id = r.path.slice(7), l = S.ev[id];
-        if (!l || (+r.u || 0) > (l.u || 0)) { S.ev[id] = { ...r.data, u: +r.u }; changed = true; }
-      }
-      if (data.length < 1000) break; from += 1000;
-    }
-    if (changed) { saveCache(); render(); }
-    setStatus(S.dirty.size ? "pending" : "synced");
-  } catch (e) { console.error(e); setStatus("error"); }
-}
-const schedule = (ms = 800) => { clearTimeout(S.timer); S.timer = setTimeout(push, ms); };
-async function push() {
-  if (!S.dirty.size) return;
-  if (!navigator.onLine) return setStatus("offline-pending");
-  setStatus("syncing");
-  const ids = [...S.dirty];
-  const rows = ids.map(id => id === "settings"
-    ? { user_id: S.uid, path: "baby/settings", data: { name: P.name || "", amt: P.amt || {} }, u: P.su }
-    : { user_id: S.uid, path: "baby/e/" + id, data: strip(S.ev[id]), u: S.ev[id].u });
-  try {
-    const { error } = await sb.from("docs").upsert(rows, { onConflict: "user_id,path" }); if (error) throw error;
-    ids.forEach(i => S.dirty.delete(i)); saveCache(); setStatus(S.dirty.size ? "pending" : "synced");
-  } catch (e) { console.error(e); setStatus("error"); schedule(20000); }
-}
+const schedule = () => {};
+const pull = async () => {};
+const push = async () => {};
 const strip = e => { const { u, ...d } = e; return d; };
-function put(e) { e.u = Date.now(); S.ev[e.id] = e; S.dirty.add(e.id); saveCache(); schedule(); render(); return e; }
+function put(e) { e.u = Date.now(); S.ev[e.id] = e; saveCache(); schedule(); render(); return e; }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const events = () => Object.values(S.ev).filter(e => !e.del).sort((a, b) => b.s - a.s);
 
@@ -178,7 +147,7 @@ function editor(e, isNew) {
     sh.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { read(); d.ml = +b.dataset.m; draw(); });
     sh.querySelector("[data-ok]").onclick = () => {
       read();
-      if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); }
+      if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs();  }
       if (!d.e) delete d.e; put(d); closeSheet();
     };
     const del = sh.querySelector("[data-d]"); if (del) del.onclick = () => { d.del = 1; put(d); closeSheet(); };
@@ -203,7 +172,7 @@ function render() {
   bind();
 }
 function header(title) {
-  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="sync" id="sync">${statusText()}</div></div>`;
+  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div></div>`;
 }
 function btn(k, ic, txt, meta = "", cls = "", on = false, tag = "") {
   return `<button class="btn c-${cls} ${on ? "on" : ""}" data-q="${k}">${tag ? `<span class="tag">${tag}</span>` : ""}<span class="ic">${ic}</span><span class="t">${txt}</span>${meta ? `<span class="m">${meta}</span>` : ""}</button>`;
@@ -267,9 +236,7 @@ function settings() {
   return header(t("settings")) + `<div class="set"><div class="glass">
     <div class="item"><span>${t("language")}</span><div class="seg" style="width:180px"><button data-lang="en" class="${P.lang === "en" ? "on" : ""}">English</button><button data-lang="zh" class="${P.lang === "zh" ? "on" : ""}">中文</button></div></div>
     <div class="item"><span>${t("babyName")}</span><input id="bn" style="width:170px" value="${esc(P.name || "")}"></div>
-    <div class="item"><span>${t("syncNow")}</span><button class="pill" data-sync>↻</button></div>
     <div class="item"><span>${t("export")}</span><button class="pill" data-csv>⤓</button></div>
-    <div class="item"><span>${t("signout")}</span><button class="pill" data-out>⎋</button></div>
   </div></div>`;
 }
 function bind() {
@@ -284,10 +251,8 @@ function bind() {
   app.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editor(S.ev[b.dataset.ed]));
   const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, true);
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
-  const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
-  const sy = app.querySelector("[data-sync]"); if (sy) sy.onclick = async () => { await push(); await pull(); };
+  const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs();  schedule(); };
   const csv = app.querySelector("[data-csv]"); if (csv) csv.onclick = exportCsv;
-  const out = app.querySelector("[data-out]"); if (out) out.onclick = async () => { await sb.auth.signOut(); location.reload(); };
 }
 function exportCsv() {
   const rows = [["type", "start", "end", "side", "ml", "note"], ...events().reverse().map(e => [e.t, new Date(e.s).toISOString(), e.e ? new Date(e.e).toISOString() : "", e.side || "", e.ml || "", (e.n || "").replace(/"/g, "'")])];
@@ -299,29 +264,7 @@ setInterval(() => {
 }, 1000);
 setInterval(() => { if (tab === "home" && !document.body.classList.contains("sheet-open")) render(); }, 30000);
 
-/* ---------------- auth ---------------- */
-function signIn() {
-  document.getElementById("tabs").innerHTML = "";
-  app.innerHTML = `<div class="auth"><img src="logo.svg" alt=""><h1>${t("app")}</h1><p class="sub">${t("signinHint")}</p>
-    <form class="glass" id="f"><div class="field"><label>${t("email")}</label><input id="em" type="email" autocomplete="username" required></div>
-    <div class="field"><label>${t("password")}</label><input id="pw" type="password" autocomplete="current-password" required></div>
-    <button class="big pri" style="width:100%">${t("signin")}</button><div class="err" id="er"></div>
-    <div class="seg" style="margin-top:14px"><button type="button" data-lang="en" class="${P.lang === "en" ? "on" : ""}">English</button><button type="button" data-lang="zh" class="${P.lang === "zh" ? "on" : ""}">中文</button></div></form></div>`;
-  app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); signIn(); });
-  app.querySelector("#f").onsubmit = async ev => {
-    ev.preventDefault();
-    const { data, error } = await sb.auth.signInWithPassword({ email: app.querySelector("#em").value.trim(), password: app.querySelector("#pw").value });
-    if (error) return app.querySelector("#er").textContent = error.message;
-    boot(data.session);
-  };
-}
-async function boot(session) {
-  if (!session) return signIn();
-  S.uid = session.user.id;
-  try { const c = JSON.parse(localStorage.getItem(ck()) || "null"); if (c) { S.ev = c.ev || {}; S.dirty = new Set(c.dirty || []); } } catch { }
-  render(); await pull(); if (S.dirty.size) schedule(10);
-  addEventListener("online", () => { pull(); schedule(10); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
-  setInterval(() => { if (document.visibilityState === "visible") pull(); }, 15000);
-}
-sb.auth.getSession().then(({ data }) => boot(data.session));
+/* ---------------- start ---------------- */
+S.uid = "local";
+try { const c = JSON.parse(localStorage.getItem(ck()) || "null"); if (c) S.ev = c.ev || {}; } catch { }
+render();
