@@ -210,7 +210,7 @@ function render() {
   bind();
 }
 function header(title) {
-  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="sync" id="sync">${statusText()}</div></div>`;
+  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="hr"><button class="lang" data-lt>${P.lang === "zh" ? "EN" : "中文"}</button><div class="sync" id="sync">${statusText()}</div></div></div>`;
 }
 function btn(k, ic, txt, meta = "", cls = "", on = false, tag = "") {
   return `<button class="btn c-${cls} ${on ? "on" : ""}" data-q="${k}">${tag ? `<span class="tag">${tag}</span>` : ""}<span class="ic">${ic}</span><span class="t">${txt}</span>${meta ? `<span class="m">${meta}</span>` : ""}</button>`;
@@ -290,6 +290,7 @@ function bind() {
   });
   app.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editor(S.ev[b.dataset.ed]));
   const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, true);
+  const lt = app.querySelector("[data-lt]"); if (lt) lt.onclick = () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); render(); };
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
   const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
   const tk = app.querySelector("#tk"); if (tk) tk.onchange = () => { localStorage.setItem("bl-token", tk.value.trim()); schedule(10); };

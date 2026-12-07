@@ -71,3 +71,4 @@ body.sheet-open .sheet{transform:none}body.sheet-open .sheet-bg{opacity:1;pointe
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
 .c-feed{--c:var(--feed);color:var(--feed)}.c-bottle{--c:var(--bottle)}.c-pump{--c:var(--pump)}.c-diaper{--c:var(--dia)}.c-sleep{--c:var(--sleep);color:var(--sleep)}.c-clothes{--c:var(--wear)}.c-misc{--c:var(--misc)}
 .btn.c-feed,.btn.c-sleep{color:var(--tx)}
+.hr{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.lang{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
