@@ -1,7 +1,8 @@
 // Baby Ledger — one-tap baby tracker. Static ES module, no build.
 // Storage: same Supabase project/table as Iron Ledger (public.docs, RLS per user).
 // One row per event (path "baby/e/<id>") so two phones on the same account never overwrite each other.
-// Storage: this device only (localStorage). No account, no server.
+// Storage: local cache + data/log.json on the "data" branch of the public repo thewensen/Baby-Ledger (GitHub Contents API).
+// Reading needs nothing; writing needs a GitHub token pasted once per device in Settings.
 
 /* ---------------- i18n ---------------- */
 const I = {
@@ -17,7 +18,7 @@ const I = {
     today: "Today", yesterday: "Yesterday", feeds: "Feeds", ml: "ml", sleepT: "Sleep", diapers: "Diapers", empty: "Nothing logged yet. Tap a button on Log.",
     language: "Language", babyName: "Baby name", signout: "Sign out", syncNow: "Sync now", synced: "Synced", syncing: "Syncing…", offline: "Offline — saved on phone", errorS: "Sync error",
     export: "Export CSV", h: "h", m: "m", min: "min", unit: "Bottle amounts", quick: "Tap = log now. Hold any button to log with details.", addPast: "Add past entry",
-    breastS: "Breast", bottle: "Bottle", by: "by",
+    breastS: "Breast", bottle: "Bottle", by: "by", token: "GitHub token", notoken: "Not saved to GitHub — add token in Settings",
   },
   zh: {
     app: "宝宝日记", signin: "登录", email: "邮箱", password: "密码", signinHint: "使用 Iron Ledger 账号登录。你和 Yue 用同一个账号即可共享记录。",
@@ -31,7 +32,7 @@ const I = {
     today: "今天", yesterday: "昨天", feeds: "喂奶", ml: "毫升", sleepT: "睡眠", diapers: "尿布", empty: "还没有记录。去“记录”页点一下按钮吧。",
     language: "语言", babyName: "宝宝名字", signout: "退出登录", syncNow: "立即同步", synced: "已同步", syncing: "同步中…", offline: "离线 — 已存在手机上", errorS: "同步出错",
     export: "导出 CSV", h: "小时", m: "分", min: "分钟", unit: "奶瓶量", quick: "点一下 = 立即记录。长按任意按钮可填写详情。", addPast: "补记一条",
-    breastS: "亲喂", bottle: "奶瓶", by: "",
+    breastS: "亲喂", bottle: "奶瓶", by: "", token: "GitHub 令牌", notoken: "未保存到 GitHub — 请在设置中填写令牌",
   },
 };
 const P = JSON.parse(localStorage.getItem("bl-prefs") || "{}");
@@ -44,12 +45,49 @@ const S = { uid: null, ev: {}, dirty: new Set(), status: "idle", timer: null };
 const ck = () => "bl-cache-" + S.uid;
 const saveCache = () => { try { localStorage.setItem(ck(), JSON.stringify({ ev: S.ev, dirty: [...S.dirty] })); } catch { } };
 const setStatus = s => { S.status = s; const el = document.getElementById("sync"); if (el) el.textContent = statusText(); };
-const statusText = () => ({ synced: "✓ " + t("synced"), syncing: t("syncing"), pending: t("syncing"), offline: t("offline"), "offline-pending": t("offline"), error: t("errorS") })[S.status] || "";
-const schedule = () => {};
-const pull = async () => {};
-const push = async () => {};
+const statusText = () => ({ synced: "✓ " + t("synced"), syncing: t("syncing"), pending: t("syncing"), offline: t("offline"), "offline-pending": t("offline"), error: t("errorS"), notoken: t("notoken") })[S.status] || "";
+const GH = "https://api.github.com/repos/thewensen/Baby-Ledger/contents/log.json";
+const tok = () => localStorage.getItem("bl-token") || "";
+const hdrs = () => ({ Accept: "application/vnd.github+json", ...(tok() ? { Authorization: "Bearer " + tok() } : {}) });
+const b64e = s => btoa(unescape(encodeURIComponent(s)));
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/\s/g, ""))));
+let sha = null;
+function merge(remote) {
+  let changed = false;
+  for (const [id, r] of Object.entries(remote.ev || {})) { const l = S.ev[id]; if (!l || (r.u || 0) > (l.u || 0)) { S.ev[id] = r; changed = true; } }
+  const st = remote.settings; if (st && (st.su || 0) > (P.su || 0)) { P.name = st.name; P.amt = st.amt; P.su = st.su; savePrefs(); changed = true; }
+  return changed;
+}
+async function pull() {
+  if (!navigator.onLine) return setStatus(S.dirty.size ? "offline-pending" : "offline");
+  try {
+    setStatus("syncing");
+    const r = await fetch(GH + "?ref=data&t=" + Date.now(), { headers: hdrs(), cache: "no-store" });
+    if (r.status === 404) { sha = null; } else if (!r.ok) throw new Error(r.status);
+    else { const j = await r.json(); sha = j.sha; if (merge(JSON.parse(b64d(j.content)))) { saveCache(); render(); } }
+    setStatus(S.dirty.size ? (tok() ? "pending" : "notoken") : "synced");
+  } catch (e) { console.error(e); setStatus("error"); }
+}
+const schedule = (ms = 1500) => { clearTimeout(S.timer); S.timer = setTimeout(push, ms); };
+async function push(retry = 1) {
+  if (!S.dirty.size) return;
+  if (!tok()) return setStatus("notoken");
+  if (!navigator.onLine) return setStatus("offline-pending");
+  await pull();
+  const sent = [...S.dirty];
+  const body = { message: "log " + new Date().toISOString(), branch: "data", content: b64e(JSON.stringify({ settings: { name: P.name || "", amt: P.amt || {}, su: P.su || 0 }, ev: S.ev })) };
+  if (sha) body.sha = sha;
+  try {
+    setStatus("syncing");
+    const r = await fetch(GH, { method: "PUT", headers: { ...hdrs(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if ((r.status === 409 || r.status === 422) && retry) return push(0);
+    if (!r.ok) throw new Error(r.status);
+    sha = (await r.json()).content.sha;
+    sent.forEach(i => S.dirty.delete(i)); saveCache(); setStatus(S.dirty.size ? "pending" : "synced");
+  } catch (e) { console.error(e); setStatus("error"); schedule(20000); }
+}
 const strip = e => { const { u, ...d } = e; return d; };
-function put(e) { e.u = Date.now(); S.ev[e.id] = e; saveCache(); schedule(); render(); return e; }
+function put(e) { e.u = Date.now(); S.ev[e.id] = e; S.dirty.add(e.id); saveCache(); schedule(); render(); return e; }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const events = () => Object.values(S.ev).filter(e => !e.del).sort((a, b) => b.s - a.s);
 
@@ -147,7 +185,7 @@ function editor(e, isNew) {
     sh.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { read(); d.ml = +b.dataset.m; draw(); });
     sh.querySelector("[data-ok]").onclick = () => {
       read();
-      if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs();  }
+      if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); }
       if (!d.e) delete d.e; put(d); closeSheet();
     };
     const del = sh.querySelector("[data-d]"); if (del) del.onclick = () => { d.del = 1; put(d); closeSheet(); };
@@ -172,7 +210,7 @@ function render() {
   bind();
 }
 function header(title) {
-  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div></div>`;
+  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="sync" id="sync">${statusText()}</div></div>`;
 }
 function btn(k, ic, txt, meta = "", cls = "", on = false, tag = "") {
   return `<button class="btn c-${cls} ${on ? "on" : ""}" data-q="${k}">${tag ? `<span class="tag">${tag}</span>` : ""}<span class="ic">${ic}</span><span class="t">${txt}</span>${meta ? `<span class="m">${meta}</span>` : ""}</button>`;
@@ -236,6 +274,8 @@ function settings() {
   return header(t("settings")) + `<div class="set"><div class="glass">
     <div class="item"><span>${t("language")}</span><div class="seg" style="width:180px"><button data-lang="en" class="${P.lang === "en" ? "on" : ""}">English</button><button data-lang="zh" class="${P.lang === "zh" ? "on" : ""}">中文</button></div></div>
     <div class="item"><span>${t("babyName")}</span><input id="bn" style="width:170px" value="${esc(P.name || "")}"></div>
+    <div class="item"><span>${t("token")}</span><input id="tk" type="password" style="width:170px" placeholder="github_pat_…" value="${esc(tok())}"></div>
+    <div class="item"><span>${t("syncNow")}</span><button class="pill" data-sync>↻</button></div>
     <div class="item"><span>${t("export")}</span><button class="pill" data-csv>⤓</button></div>
   </div></div>`;
 }
@@ -251,7 +291,9 @@ function bind() {
   app.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editor(S.ev[b.dataset.ed]));
   const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, true);
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
-  const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs();  schedule(); };
+  const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
+  const tk = app.querySelector("#tk"); if (tk) tk.onchange = () => { localStorage.setItem("bl-token", tk.value.trim()); schedule(10); };
+  const sy = app.querySelector("[data-sync]"); if (sy) sy.onclick = async () => { await push(); await pull(); };
   const csv = app.querySelector("[data-csv]"); if (csv) csv.onclick = exportCsv;
 }
 function exportCsv() {
@@ -266,5 +308,8 @@ setInterval(() => { if (tab === "home" && !document.body.classList.contains("she
 
 /* ---------------- start ---------------- */
 S.uid = "local";
-try { const c = JSON.parse(localStorage.getItem(ck()) || "null"); if (c) S.ev = c.ev || {}; } catch { }
-render();
+try { const c = JSON.parse(localStorage.getItem(ck()) || "null"); if (c) { S.ev = c.ev || {}; S.dirty = new Set(c.dirty || []); } } catch { }
+render(); pull().then(() => S.dirty.size && schedule(10));
+addEventListener("online", () => { pull(); schedule(10); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+setInterval(() => { if (document.visibilityState === "visible" && tok()) pull(); }, 20000);
