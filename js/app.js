@@ -18,6 +18,12 @@ const I = {
     today: "Today", yesterday: "Yesterday", feeds: "Feeds", ml: "ml", sleepT: "Sleep", diapers: "Diapers", empty: "Nothing logged yet. Tap a button on Log.",
     language: "Language", babyName: "Baby name", signout: "Sign out", syncNow: "Sync now", synced: "Synced", syncing: "Syncing…", offline: "Offline — saved on phone", errorS: "Sync error",
     export: "Export CSV", h: "h", m: "m", min: "min", unit: "Bottle amounts", quick: "Tap = log now. Hold any button to log with details.", addPast: "Add past entry",
+    insights: "Insights", birth: "Date of birth", watch: "Worth checking", allGood: "Nothing to flag in the last 24 hours.", notEnough: "Log for at least a day to see checks.",
+    avg7: "7-day averages", perDay: "per day", feedsDay: "Feeds", mlDay: "Bottle ml", wetDay: "Wet", dirtyDay: "Dirty", sleepDay: "Sleep", longest: "Longest sleep", gapAvg: "Avg gap between feeds", sides: "Breast side balance (14 days)",
+    trend: "Last 7 days", ageD: "Day", ageW: "Week", setBirth: "Add the date of birth in Settings for age-based checks.",
+    fLow: "Only {n} feeds in 24 h — newborns usually feed 8–12 times a day.", wLow: "{n} wet nappies in 24 h — expected at least {x} at this age.", dLow: "{n} dirty nappies in 24 h — expected at least {x} at this age.",
+    gap: "No feed for {h} — young newborns usually feed every 1–3 hours.", side: "Left/right breast time is lopsided ({l}% left) — try starting on the other side.", noSleep: "No sleep logged in the last 6 hours while awake.",
+    disclaimer: "These are general guidelines, not medical advice. If you're worried, call your GP, child health nurse or Healthdirect (1800 022 222). In an emergency call 000.",
     breastS: "Breast", bottle: "Bottle", by: "by", token: "GitHub token", notoken: "Not saved to GitHub — add token in Settings",
   },
   zh: {
@@ -32,6 +38,12 @@ const I = {
     today: "今天", yesterday: "昨天", feeds: "喂奶", ml: "毫升", sleepT: "睡眠", diapers: "尿布", empty: "还没有记录。去“记录”页点一下按钮吧。",
     language: "语言", babyName: "宝宝名字", signout: "退出登录", syncNow: "立即同步", synced: "已同步", syncing: "同步中…", offline: "离线 — 已存在手机上", errorS: "同步出错",
     export: "导出 CSV", h: "小时", m: "分", min: "分钟", unit: "奶瓶量", quick: "点一下 = 立即记录。长按任意按钮可填写详情。", addPast: "补记一条",
+    insights: "洞察", birth: "出生日期", watch: "值得留意", allGood: "过去 24 小时没有需要留意的情况。", notEnough: "记录满一天后才会显示检查结果。",
+    avg7: "7 天平均", perDay: "每天", feedsDay: "喂奶", mlDay: "奶瓶毫升", wetDay: "尿", dirtyDay: "便便", sleepDay: "睡眠", longest: "最长睡眠", gapAvg: "平均喂奶间隔", sides: "左右侧亲喂平衡（14 天）",
+    trend: "最近 7 天", ageD: "第", ageW: "第", setBirth: "在设置中填写出生日期，即可按月龄检查。",
+    fLow: "24 小时内只喂了 {n} 次 — 新生儿通常每天喂 8–12 次。", wLow: "24 小时内 {n} 片湿尿布 — 这个阶段应至少 {x} 片。", dLow: "24 小时内 {n} 次便便 — 这个阶段应至少 {x} 次。",
+    gap: "已经 {h} 没有喂奶 — 小月龄新生儿通常每 1–3 小时喂一次。", side: "左右侧亲喂时间不平衡（左侧 {l}%）— 下次可从另一侧开始。", noSleep: "过去 6 小时一直醒着，没有睡眠记录。",
+    disclaimer: "以上仅为一般参考，不是医疗建议。如有担心，请联系家庭医生、儿童保健护士或 Healthdirect（1800 022 222）。紧急情况请拨打 000。",
     breastS: "亲喂", bottle: "奶瓶", by: "", token: "GitHub 令牌", notoken: "未保存到 GitHub — 请在设置中填写令牌",
   },
 };
@@ -55,7 +67,7 @@ let sha = null;
 function merge(remote) {
   let changed = false;
   for (const [id, r] of Object.entries(remote.ev || {})) { const l = S.ev[id]; if (!l || (r.u || 0) > (l.u || 0)) { S.ev[id] = r; changed = true; } }
-  const st = remote.settings; if (st && (st.su || 0) > (P.su || 0)) { P.name = st.name; P.amt = st.amt; P.su = st.su; savePrefs(); changed = true; }
+  const st = remote.settings; if (st && (st.su || 0) > (P.su || 0)) { P.name = st.name; P.amt = st.amt; P.birth = st.birth; P.su = st.su; savePrefs(); changed = true; }
   return changed;
 }
 async function pull() {
@@ -75,7 +87,7 @@ async function push(retry = 1) {
   if (!navigator.onLine) return setStatus("offline-pending");
   await pull();
   const sent = [...S.dirty];
-  const body = { message: "log " + new Date().toISOString(), branch: "data", content: b64e(JSON.stringify({ settings: { name: P.name || "", amt: P.amt || {}, su: P.su || 0 }, ev: S.ev })) };
+  const body = { message: "log " + new Date().toISOString(), branch: "data", content: b64e(JSON.stringify({ settings: { name: P.name || "", amt: P.amt || {}, birth: P.birth || "", su: P.su || 0 }, ev: S.ev })) };
   if (sha) body.sha = sha;
   try {
     setStatus("syncing");
@@ -204,9 +216,9 @@ function render() {
   document.title = t("app");
   if (!S.uid) return;
   const tabs = document.getElementById("tabs");
-  tabs.innerHTML = ["home", "timeline", "settings"].map(k => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${t(k)}</button>`).join("");
+  tabs.innerHTML = ["home", "timeline", "insights", "settings"].map(k => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${t(k)}</button>`).join("");
   tabs.querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); });
-  app.innerHTML = tab === "home" ? home() : tab === "timeline" ? timeline() : settings();
+  app.innerHTML = tab === "home" ? home() : tab === "timeline" ? timeline() : tab === "insights" ? insights() : settings();
   bind();
 }
 function header(title) {
@@ -270,10 +282,54 @@ function timeline() {
   }
   return html;
 }
+
+const fill = (k, o) => t(k).replace(/\{(\w+)\}/g, (_, x) => o[x]);
+function insights() {
+  const now = Date.now(), all = events(), last24 = all.filter(e => e.s > now - 864e5);
+  const first = all.length ? all[all.length - 1].s : now;
+  const ageDays = P.birth ? Math.floor((now - new Date(P.birth + "T00:00").getTime()) / 864e5) + 1 : null;
+  const flags = [];
+  if (now - first >= 864e5 * 0.95) {
+    const feeds = last24.filter(isFeed).length, wet = last24.filter(e => e.t === "wet" || e.t === "mixed").length, dirty = last24.filter(e => e.t === "dirty" || e.t === "mixed").length;
+    const young = ageDays === null || ageDays <= 56;
+    if (young && feeds < 8) flags.push(fill("fLow", { n: feeds }));
+    const wx = ageDays && ageDays < 5 ? ageDays : 5; if (wet < wx) flags.push(fill("wLow", { n: wet, x: wx }));
+    if (ageDays === null || ageDays <= 42) { const dx = ageDays && ageDays < 3 ? ageDays : ageDays && ageDays < 5 ? 2 : 3; if (dirty < dx) flags.push(fill("dLow", { n: dirty, x: dx })); }
+  }
+  const lf = lastOf(isFeed);
+  if (lf && (ageDays === null || ageDays <= 28) && now - lf.s > 4 * 36e5) flags.push(fill("gap", { h: hm(now - lf.s) }));
+  const br = all.filter(e => e.t === "breast" && e.e && e.s > now - 14 * 864e5), lm = br.filter(e => e.side === "L").reduce((a, e) => a + e.e - e.s, 0), rm = br.filter(e => e.side === "R").reduce((a, e) => a + e.e - e.s, 0);
+  const lp = lm + rm ? Math.round(lm / (lm + rm) * 100) : 50;
+  if (lm + rm > 3 * 36e5 && (lp < 30 || lp > 70)) flags.push(fill("side", { l: lp }));
+  // 7-day stats (complete days only, plus today)
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); const a = d.getTime(), b = a + 864e5; const l = all.filter(e => e.s >= a && e.s < b);
+    days.push({ a, n: l.length, f: l.filter(isFeed).length, ml: l.reduce((x, e) => x + (isFeed(e) && e.ml || 0), 0), w: l.filter(e => e.t === "wet" || e.t === "mixed").length, d: l.filter(e => e.t === "dirty" || e.t === "mixed").length, sl: l.filter(e => e.t === "sleep").reduce((x, e) => x + ((e.e || now) - e.s), 0) }); }
+  const act = days.filter(d => d.n), av = k => act.length ? act.reduce((x, d) => x + d[k], 0) / act.length : 0;
+  const sleeps = all.filter(e => e.t === "sleep" && e.e && e.s > now - 7 * 864e5), longest = sleeps.reduce((m, e) => Math.max(m, e.e - e.s), 0);
+  const fs = all.filter(e => isFeed(e) && e.s > now - 7 * 864e5).map(e => e.s).sort(), gaps = fs.slice(1).map((x, i) => x - fs[i]).filter(g => g < 8 * 36e5);
+  const gapAvg = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+  const maxF = Math.max(1, ...days.map(d => d.f)), maxS = Math.max(1, ...days.map(d => d.sl));
+  const wd = ms => new Date(ms).toLocaleDateString(P.lang === "zh" ? "zh-CN" : "en-AU", { weekday: "narrow" });
+  return header(t("insights")) + `
+  ${ageDays ? `<p class="sub" style="margin:-6px 4px 10px">${P.lang === "zh" ? `${t("ageD")} ${ageDays} 天 · ${t("ageW")} ${Math.ceil(ageDays / 7)} 周` : `${t("ageD")} ${ageDays} · ${t("ageW")} ${Math.ceil(ageDays / 7)}`}</p>` : `<p class="sub" style="margin:-6px 4px 10px">${t("setBirth")}</p>`}
+  <div class="sec">⚠️ ${t("watch")}</div>
+  <div class="glass flags">${now - first < 864e5 * 0.95 && !flags.length ? `<p class="sub">${t("notEnough")}</p>` : flags.length ? flags.map(f => `<div class="flag">${esc(f)}</div>`).join("") : `<div class="flag ok">✓ ${t("allGood")}</div>`}</div>
+  <div class="sec">${t("avg7")} · ${t("perDay")}</div>
+  <div class="glass stats" style="grid-template-columns:repeat(3,1fr);row-gap:14px">
+    <div><b>${av("f").toFixed(1)}</b><small>${t("feedsDay")}</small></div><div><b>${Math.round(av("ml"))}</b><small>${t("mlDay")}</small></div><div><b>${hm(av("sl"))}</b><small>${t("sleepDay")}</small></div>
+    <div><b>${av("w").toFixed(1)}</b><small>${t("wetDay")}</small></div><div><b>${av("d").toFixed(1)}</b><small>${t("dirtyDay")}</small></div><div><b>${hm(gapAvg)}</b><small>${t("gapAvg")}</small></div>
+  </div>
+  <div class="glass stats" style="grid-template-columns:1fr 1fr"><div><b>${hm(longest)}</b><small>${t("longest")}</small></div><div><b>${lp}% · ${100 - lp}%</b><small>${t("sides")}</small></div></div>
+  <div class="sec">${t("trend")}</div>
+  <div class="glass chart">${days.map(d => `<div class="col"><div class="bars"><i class="bf" style="height:${d.f / maxF * 100}%"></i><i class="bs" style="height:${d.sl / maxS * 100}%"></i></div><small>${wd(d.a)}</small><small>${d.f}</small></div>`).join("")}</div>
+  <p class="sub" style="text-align:center;font-size:12px"><span style="color:var(--feed)">■</span> ${t("feedsDay")} &nbsp; <span style="color:var(--sleep)">■</span> ${t("sleepDay")}</p>
+  <p class="sub" style="font-size:12px;margin-top:14px">${t("disclaimer")}</p>`;
+}
 function settings() {
   return header(t("settings")) + `<div class="set"><div class="glass">
     <div class="item"><span>${t("language")}</span><div class="seg" style="width:180px"><button data-lang="en" class="${P.lang === "en" ? "on" : ""}">English</button><button data-lang="zh" class="${P.lang === "zh" ? "on" : ""}">中文</button></div></div>
     <div class="item"><span>${t("babyName")}</span><input id="bn" style="width:170px" value="${esc(P.name || "")}"></div>
+    <div class="item"><span>${t("birth")}</span><input id="bd" type="date" style="width:170px" value="${esc(P.birth || "")}"></div>
     <div class="item"><span>${t("token")}</span><input id="tk" type="password" style="width:170px" placeholder="github_pat_…" value="${esc(tok())}"></div>
     <div class="item"><span>${t("syncNow")}</span><button class="pill" data-sync>↻</button></div>
     <div class="item"><span>${t("export")}</span><button class="pill" data-csv>⤓</button></div>
@@ -292,6 +348,7 @@ function bind() {
   const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, true);
   const lt = app.querySelector("[data-lt]"); if (lt) lt.onclick = () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); render(); };
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
+  const bd = app.querySelector("#bd"); if (bd) bd.onchange = () => { P.birth = bd.value; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
   const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
   const tk = app.querySelector("#tk"); if (tk) tk.onchange = () => { localStorage.setItem("bl-token", tk.value.trim()); schedule(10); };
   const sy = app.querySelector("[data-sync]"); if (sy) sy.onclick = async () => { await push(); await pull(); };
