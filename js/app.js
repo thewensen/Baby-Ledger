@@ -17,7 +17,7 @@ const I = {
     time: "Start", end: "End", amount: "Amount (ml)", side: "Side", kind: "Type", noteL: "Note", sleeping: "Sleeping", feedingNow: "Breastfeeding",
     today: "Today", yesterday: "Yesterday", feeds: "Feeds", ml: "ml", sleepT: "Sleep", diapers: "Diapers", empty: "Nothing logged yet. Tap a button on Log.",
     language: "Language", babyName: "Baby name", signout: "Sign out", syncNow: "Sync now", synced: "Synced", syncing: "Syncing…", offline: "Offline — saved on phone", errorS: "Sync error",
-    export: "Export CSV", h: "h", m: "m", min: "min", unit: "Bottle amounts", quick: "Tap = log now. Hold any button to log with details.", addPast: "Add past entry",
+    export: "Export CSV", h: "h", m: "m", min: "min", unit: "Bottle amounts", quick: "Tap a button, check the details, then Save.", addPast: "Add past entry",
     insights: "Insights", birth: "Date of birth", watch: "Worth checking", allGood: "Nothing to flag in the last 24 hours.", notEnough: "Log for at least a day to see checks.",
     avg7: "7-day averages", perDay: "per day", feedsDay: "Feeds", mlDay: "Bottle ml", wetDay: "Wet", dirtyDay: "Dirty", sleepDay: "Sleep", longest: "Longest sleep", gapAvg: "Avg gap between feeds", sides: "Breast side balance (14 days)",
     trend: "Last 7 days", ageD: "Day", ageW: "Week", setBirth: "Add the date of birth in Settings for age-based checks.",
@@ -37,7 +37,7 @@ const I = {
     time: "开始", end: "结束", amount: "奶量（毫升）", side: "哪侧", kind: "类型", noteL: "备注", sleeping: "正在睡觉", feedingNow: "正在亲喂",
     today: "今天", yesterday: "昨天", feeds: "喂奶", ml: "毫升", sleepT: "睡眠", diapers: "尿布", empty: "还没有记录。去“记录”页点一下按钮吧。",
     language: "语言", babyName: "宝宝名字", signout: "退出登录", syncNow: "立即同步", synced: "已同步", syncing: "同步中…", offline: "离线 — 已存在手机上", errorS: "同步出错",
-    export: "导出 CSV", h: "小时", m: "分", min: "分钟", unit: "奶瓶量", quick: "点一下 = 立即记录。长按任意按钮可填写详情。", addPast: "补记一条",
+    export: "导出 CSV", h: "小时", m: "分", min: "分钟", unit: "奶瓶量", quick: "点按钮，确认详情后点“保存”。", addPast: "补记一条",
     insights: "洞察", birth: "出生日期", watch: "值得留意", allGood: "过去 24 小时没有需要留意的情况。", notEnough: "记录满一天后才会显示检查结果。",
     avg7: "7 天平均", perDay: "每天", feedsDay: "喂奶", mlDay: "奶瓶毫升", wetDay: "尿", dirtyDay: "便便", sleepDay: "睡眠", longest: "最长睡眠", gapAvg: "平均喂奶间隔", sides: "左右侧亲喂平衡（14 天）",
     trend: "最近 7 天", ageD: "第", ageW: "第", setBirth: "在设置中填写出生日期，即可按月龄检查。",
@@ -50,6 +50,7 @@ const I = {
 const P = JSON.parse(localStorage.getItem("bl-prefs") || "{}");
 P.lang ||= (navigator.language || "").startsWith("zh") ? "zh" : "en";
 const savePrefs = () => localStorage.setItem("bl-prefs", JSON.stringify(P));
+const applyTheme = () => { const th = P.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); document.documentElement.dataset.theme = th; document.documentElement.style.colorScheme = th; document.querySelector('meta[name="theme-color"]').content = th === "light" ? "#f4f5fa" : "#0b0d14"; return th; };
 const t = k => I[P.lang][k] ?? I.en[k] ?? k;
 
 /* ---------------- store ---------------- */
@@ -141,23 +142,16 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 
 /* ---------------- actions ---------------- */
 function quick(k) {
-  const now = Date.now(), snap = e => ({ ...e }), restore = list => () => list.forEach(x => x.prev ? put(x.prev) : put({ ...S.ev[x.id], del: 1 }));
-  if (k === "L" || k === "R") {
-    const a = active("breast");
-    if (a && a.side === k) { const p = snap(a); a.e = now; put(a); return toast(t("logged") + " · " + hm(a.e - a.s), a, restore([{ id: a.id, prev: p }])); }
-    const ch = [];
-    if (a) { ch.push({ id: a.id, prev: snap(a) }); a.e = now; put(a); } // switching sides closes the current side
-    const n = put({ id: uid(), t: "breast", side: k, s: now }); ch.push({ id: n.id });
-    return toast(t("feedingNow") + " · " + sideTxt(k), n, restore(ch));
-  }
-  if (k === "sleep") {
-    const a = active("sleep");
-    if (a) { const p = snap(a); a.e = now; put(a); return toast(t("wake") + " · " + hm(a.e - a.s), a, restore([{ id: a.id, prev: p }])); }
-    const n = put({ id: uid(), t: "sleep", s: now }); return toast(t("sleepNow"), n, restore([{ id: n.id }]));
+  const now = Date.now();
+  if (k === "L" || k === "R" || k === "sleep") {
+    const ty = k === "sleep" ? "sleep" : "breast", a = active(ty);
+    if (a && (ty === "sleep" || a.side === k)) return editor({ ...a, e: now }, "tap"); // stop: confirm end time
+    const e = { id: uid(), t: ty, s: now }; if (ty === "breast") e.side = k;
+    return editor(e, "tap");
   }
   const e = { id: uid(), t: k, s: now };
   if (["pumped", "formula", "pump"].includes(k)) e.ml = defAmt(k);
-  put(e); toast(t("logged") + " · " + label(e) + (e.ml ? " " + e.ml + t("ml") : ""), e, restore([{ id: e.id }]));
+  editor(e, "tap");
 }
 
 /* ---------------- toast ---------------- */
@@ -175,7 +169,8 @@ const hideToast = () => document.getElementById("toast").classList.remove("show"
 /* ---------------- editor sheet ---------------- */
 const toLocal = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 const fromLocal = v => new Date(v).getTime();
-function editor(e, isNew) {
+function editor(e, mode) {
+  const isNew = !!mode, showTypes = mode === "add";
   const sh = document.getElementById("sheet");
   const d = { ...e };
   const draw = () => {
@@ -184,7 +179,7 @@ function editor(e, isNew) {
     const hasSide = d.t === "breast" || d.t === "pump";
     const types = ["breast", "pumped", "formula", "pump", "wet", "dirty", "mixed", "sleep", "clothes", "bath", "med", "tummy", "note"];
     sh.innerHTML = `<h2>${T[d.t].ic} ${esc(label(d))}</h2>
-      ${isNew ? `<div class="field"><label>${t("kind")}</label><div class="seg">${types.map(k => `<button data-t="${k}" class="${d.t === k ? "on" : ""}">${T[k].ic}</button>`).join("")}</div></div>` : ""}
+      ${showTypes ? `<div class="field"><label>${t("kind")}</label><div class="seg">${types.map(k => `<button data-t="${k}" class="${d.t === k ? "on" : ""}">${T[k].ic}</button>`).join("")}</div></div>` : ""}
       ${hasSide ? `<div class="field"><label>${t("side")}</label><div class="seg">${["L", "R", "B"].map(s => `<button data-s="${s}" class="${d.side === s ? "on" : ""}">${sideTxt(s)}</button>`).join("")}</div></div>` : ""}
       ${hasMl ? `<div class="field"><label>${t("amount")}</label><div class="seg">${[30, 60, 90, 120, 150, 180].map(v => `<button data-m="${v}" class="${d.ml === v ? "on" : ""}">${v}</button>`).join("")}</div><input id="ml" type="number" inputmode="numeric" value="${d.ml || ""}" style="margin-top:8px"></div>` : ""}
       <div class="field"><label>${t("time")}</label><input id="s" type="datetime-local" value="${toLocal(d.s)}"></div>
@@ -198,7 +193,9 @@ function editor(e, isNew) {
     sh.querySelector("[data-ok]").onclick = () => {
       read();
       if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); }
-      if (!d.e) delete d.e; put(d); closeSheet();
+      if (!d.e) delete d.e;
+      if (!d.e && (d.t === "breast" || d.t === "sleep")) { const a = active(d.t); if (a && a.id !== d.id) { a.e = d.s; put(a); } } // starting a new timer closes the running one
+      const fresh = !S.ev[d.id]; put(d); closeSheet(); if (fresh) toast(t("logged") + " · " + label(d), d, () => put({ ...S.ev[d.id], del: 1 }));
     };
     const del = sh.querySelector("[data-d]"); if (del) del.onclick = () => { d.del = 1; put(d); closeSheet(); };
     const x = sh.querySelector("[data-x]"); if (x) x.onclick = closeSheet;
@@ -222,7 +219,7 @@ function render() {
   bind();
 }
 function header(title) {
-  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="hr"><button class="lang" data-lt>${P.lang === "zh" ? "EN" : "中文"}</button><div class="sync" id="sync">${statusText()}</div></div></div>`;
+  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="hr"><div style="display:flex;gap:6px"><button class="lang" data-th>${applyTheme() === "light" ? "🌙" : "☀️"}</button><button class="lang" data-lt>${P.lang === "zh" ? "EN" : "中文"}</button></div><div class="sync" id="sync">${statusText()}</div></div></div>`;
 }
 function btn(k, ic, txt, meta = "", cls = "", on = false, tag = "") {
   return `<button class="btn c-${cls} ${on ? "on" : ""}" data-q="${k}">${tag ? `<span class="tag">${tag}</span>` : ""}<span class="ic">${ic}</span><span class="t">${txt}</span>${meta ? `<span class="m">${meta}</span>` : ""}</button>`;
@@ -337,15 +334,11 @@ function settings() {
 }
 function bind() {
   app.querySelectorAll("[data-q]").forEach(b => {
-    let hold, held = false;
-    const start = () => { held = false; hold = setTimeout(() => { held = true; const k = b.dataset.q; const ty = k === "L" || k === "R" ? "breast" : k; const e = { id: uid(), t: ty, s: Date.now() }; if (ty === "breast") e.side = k; if (["pumped", "formula", "pump"].includes(ty)) e.ml = defAmt(ty); editor(e, true); if (navigator.vibrate) navigator.vibrate(25); }, 550); };
-    const cancel = () => clearTimeout(hold);
-    b.addEventListener("pointerdown", start); b.addEventListener("pointerup", cancel); b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", cancel);
-    b.addEventListener("contextmenu", ev => ev.preventDefault());
-    b.onclick = () => { if (!held) quick(b.dataset.q); };
+    b.onclick = () => quick(b.dataset.q);
   });
   app.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editor(S.ev[b.dataset.ed]));
-  const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, true);
+  const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, "add");
+  const th = app.querySelector("[data-th]"); if (th) th.onclick = () => { P.theme = applyTheme() === "light" ? "dark" : "light"; savePrefs(); render(); };
   const lt = app.querySelector("[data-lt]"); if (lt) lt.onclick = () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); render(); };
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
   const bd = app.querySelector("#bd"); if (bd) bd.onchange = () => { P.birth = bd.value; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };

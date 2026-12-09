@@ -77,3 +77,15 @@ body.sheet-open .sheet{transform:none}body.sheet-open .sheet-bg{opacity:1;pointe
 .chart .bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.chart i{width:40%;border-radius:4px 4px 2px 2px;min-height:2px}
 .bf{background:var(--feed)}.bs{background:var(--sleep)}.chart small{font-size:11px;color:var(--mut)}
 .tabs button{padding:10px 14px}
+/* ---- light theme ---- */
+[data-theme=light]{--bg:#f4f5fa;--card:rgba(255,255,255,.75);--line:rgba(20,25,50,.09);--tx:#161a2b;--mut:#6b7186;--acc:#4f6cf0;
+--feed:#e0507a;--bottle:#d98a1c;--pump:#8a55e0;--dia:#1f9e86;--sleep:#4f6cf0;--wear:#b8960c;--misc:#6b7186}
+[data-theme=light] body{background:radial-gradient(120% 60% at 50% -10%,#e3e8ff 0,var(--bg) 60%) fixed}
+[data-theme=light] .glass,[data-theme=light] .btn{box-shadow:0 1px 3px rgba(20,25,50,.06)}
+[data-theme=light] input,[data-theme=light] select,[data-theme=light] .seg button,[data-theme=light] .pill,[data-theme=light] .big,[data-theme=light] .lang,[data-theme=light] .toast button{background:rgba(20,25,50,.06)}
+[data-theme=light] .seg button.on,[data-theme=light] .pill.pri{background:var(--tx);color:#fff}
+[data-theme=light] .big.pri{background:var(--acc);color:#fff}
+[data-theme=light] .tabs{background:rgba(255,255,255,.8)}[data-theme=light] .tabs button.on{background:rgba(20,25,50,.08)}
+[data-theme=light] .sheet{background:#fff}[data-theme=light] .sheet-bg{background:rgba(20,25,50,.3)}
+[data-theme=light] .toast{background:#fff;box-shadow:0 6px 20px rgba(20,25,50,.12)}
+[data-theme=light] .btn .tag{color:#fff}[data-theme=light] .flag{color:#b86a00}
