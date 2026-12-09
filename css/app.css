@@ -89,3 +89,4 @@ body.sheet-open .sheet{transform:none}body.sheet-open .sheet-bg{opacity:1;pointe
 [data-theme=light] .sheet{background:#fff}[data-theme=light] .sheet-bg{background:rgba(20,25,50,.3)}
 [data-theme=light] .toast{background:#fff;box-shadow:0 6px 20px rgba(20,25,50,.12)}
 [data-theme=light] .btn .tag{color:#fff}[data-theme=light] .flag{color:#b86a00}
+.who{display:flex;flex-direction:column;gap:10px}.who .big{font-size:18px;text-align:left;padding:16px}.me{color:var(--acc);font-weight:600;font-size:14px;padding:0}

@@ -24,6 +24,7 @@ const I = {
     fLow: "Only {n} feeds in 24 h — newborns usually feed 8–12 times a day.", wLow: "{n} wet nappies in 24 h — expected at least {x} at this age.", dLow: "{n} dirty nappies in 24 h — expected at least {x} at this age.",
     gap: "No feed for {h} — young newborns usually feed every 1–3 hours.", side: "Left/right breast time is lopsided ({l}% left) — try starting on the other side.", noSleep: "No sleep logged in the last 6 hours while awake.",
     disclaimer: "These are general guidelines, not medical advice. If you're worried, call your GP, child health nurse or Healthdirect (1800 022 222). In an emergency call 000.",
+    who: "Who are you?", mom: "Mum", dad: "Dad", grandma: "Grandma (maternal)", byL: "Logged by",
     breastS: "Breast", bottle: "Bottle", by: "by", token: "GitHub token", notoken: "Not saved to GitHub — add token in Settings",
   },
   zh: {
@@ -44,6 +45,7 @@ const I = {
     fLow: "24 小时内只喂了 {n} 次 — 新生儿通常每天喂 8–12 次。", wLow: "24 小时内 {n} 片湿尿布 — 这个阶段应至少 {x} 片。", dLow: "24 小时内 {n} 次便便 — 这个阶段应至少 {x} 次。",
     gap: "已经 {h} 没有喂奶 — 小月龄新生儿通常每 1–3 小时喂一次。", side: "左右侧亲喂时间不平衡（左侧 {l}%）— 下次可从另一侧开始。", noSleep: "过去 6 小时一直醒着，没有睡眠记录。",
     disclaimer: "以上仅为一般参考，不是医疗建议。如有担心，请联系家庭医生、儿童保健护士或 Healthdirect（1800 022 222）。紧急情况请拨打 000。",
+    who: "你是谁？", mom: "妈妈", dad: "爸爸", grandma: "外婆", byL: "记录人",
     breastS: "亲喂", bottle: "奶瓶", by: "", token: "GitHub 令牌", notoken: "未保存到 GitHub — 请在设置中填写令牌",
   },
 };
@@ -136,12 +138,14 @@ function detail(e) {
   if (e.ml) p.push(e.ml + " " + t("ml"));
   if (e.t === "pump" && e.side) p.push(sideTxt(e.side));
   if (e.n) p.push(e.n);
+  if (e.by) p.push(t(e.by));
   return p.join(" · ");
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---------------- actions ---------------- */
 function quick(k) {
+  if (!WHO) return askWho();
   const now = Date.now();
   if (k === "L" || k === "R" || k === "sleep") {
     const ty = k === "sleep" ? "sleep" : "breast", a = active(ty);
@@ -195,7 +199,7 @@ function editor(e, mode) {
       if (d.ml && ["pumped", "formula", "pump"].includes(d.t)) { P.amt = { ...(P.amt || {}), [d.t]: d.ml }; P.su = Date.now(); savePrefs(); S.dirty.add("settings"); }
       if (!d.e) delete d.e;
       if (!d.e && (d.t === "breast" || d.t === "sleep")) { const a = active(d.t); if (a && a.id !== d.id) { a.e = d.s; put(a); } } // starting a new timer closes the running one
-      const fresh = !S.ev[d.id]; put(d); closeSheet(); if (fresh) toast(t("logged") + " · " + label(d), d, () => put({ ...S.ev[d.id], del: 1 }));
+      const fresh = !S.ev[d.id]; if (fresh) d.by = WHO; else d.eby = WHO; put(d); closeSheet(); if (fresh) toast(t("logged") + " · " + label(d), d, () => put({ ...S.ev[d.id], del: 1 }));
     };
     const del = sh.querySelector("[data-d]"); if (del) del.onclick = () => { d.del = 1; put(d); closeSheet(); };
     const x = sh.querySelector("[data-x]"); if (x) x.onclick = closeSheet;
@@ -203,11 +207,19 @@ function editor(e, mode) {
   draw(); document.body.classList.add("sheet-open");
 }
 const closeSheet = () => document.body.classList.remove("sheet-open");
-document.getElementById("sheetBg").onclick = closeSheet;
+document.getElementById("sheetBg").onclick = () => { if (!document.body.classList.contains("must")) closeSheet(); };
 
 /* ---------------- views ---------------- */
 let tab = "home";
 const app = document.getElementById("app");
+let WHO = null, hiddenAt = 0;
+function askWho() {
+  const sh = document.getElementById("sheet");
+  sh.innerHTML = `<h2>👋 ${t("who")}</h2><div class="who">${["mom", "dad", "grandma"].map(k => `<button class="big" data-w="${k}">${{ mom: "👩", dad: "👨", grandma: "👵" }[k]} ${t(k)}</button>`).join("")}</div>`;
+  sh.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { WHO = b.dataset.w; document.body.classList.remove("sheet-open", "must"); render(); });
+  document.body.classList.add("sheet-open", "must");
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 30 * 6e4) { WHO = null; askWho(); } });
 function render() {
   document.documentElement.lang = P.lang === "zh" ? "zh-Hans" : "en";
   document.title = t("app");
@@ -219,7 +231,7 @@ function render() {
   bind();
 }
 function header(title) {
-  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}</div><h1>${title}</h1></div><div class="hr"><div style="display:flex;gap:6px"><button class="lang" data-th>${applyTheme() === "light" ? "🌙" : "☀️"}</button><button class="lang" data-lt>${P.lang === "zh" ? "EN" : "中文"}</button></div><div class="sync" id="sync">${statusText()}</div></div></div>`;
+  return `<div class="hdr"><div><div class="sub">${esc(P.name || t("app"))}${WHO ? ` · <button class="me" data-who>${t(WHO)}</button>` : ""}</div><h1>${title}</h1></div><div class="hr"><div style="display:flex;gap:6px"><button class="lang" data-th>${applyTheme() === "light" ? "🌙" : "☀️"}</button><button class="lang" data-lt>${P.lang === "zh" ? "EN" : "中文"}</button></div><div class="sync" id="sync">${statusText()}</div></div></div>`;
 }
 function btn(k, ic, txt, meta = "", cls = "", on = false, tag = "") {
   return `<button class="btn c-${cls} ${on ? "on" : ""}" data-q="${k}">${tag ? `<span class="tag">${tag}</span>` : ""}<span class="ic">${ic}</span><span class="t">${txt}</span>${meta ? `<span class="m">${meta}</span>` : ""}</button>`;
@@ -338,6 +350,7 @@ function bind() {
   });
   app.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => editor(S.ev[b.dataset.ed]));
   const add = app.querySelector("[data-add]"); if (add) add.onclick = () => editor({ id: uid(), t: "breast", side: "L", s: Date.now() }, "add");
+  const wb = app.querySelector("[data-who]"); if (wb) wb.onclick = askWho;
   const th = app.querySelector("[data-th]"); if (th) th.onclick = () => { P.theme = applyTheme() === "light" ? "dark" : "light"; savePrefs(); render(); };
   const lt = app.querySelector("[data-lt]"); if (lt) lt.onclick = () => { P.lang = P.lang === "zh" ? "en" : "zh"; savePrefs(); render(); };
   app.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { P.lang = b.dataset.lang; savePrefs(); render(); });
@@ -360,7 +373,7 @@ setInterval(() => { if (tab === "home" && !document.body.classList.contains("she
 /* ---------------- start ---------------- */
 S.uid = "local";
 try { const c = JSON.parse(localStorage.getItem(ck()) || "null"); if (c) { S.ev = c.ev || {}; S.dirty = new Set(c.dirty || []); } } catch { }
-render(); pull().then(() => S.dirty.size && schedule(10));
+render(); askWho(); pull().then(() => S.dirty.size && schedule(10));
 addEventListener("online", () => { pull(); schedule(10); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
 setInterval(() => { if (document.visibilityState === "visible" && tok()) pull(); }, 20000);
