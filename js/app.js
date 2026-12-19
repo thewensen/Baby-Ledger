@@ -26,6 +26,10 @@ const I = {
     disclaimer: "These are general guidelines, not medical advice. If you're worried, call your GP, child health nurse or Healthdirect (1800 022 222). In an emergency call 000.",
     who: "Who are you?", mom: "Mum", dad: "Dad", grandma: "Grandma (maternal)", byL: "Logged by",
     breastS: "Breast", bottle: "Bottle", by: "by", token: "GitHub token", notoken: "Not saved to GitHub — add token in Settings",
+    labourTab: "Labour", ctx: "Contraction", labour: "Labour", startLabour: "Start labour", endLabour: "Baby born / end labour", labourOn: "Labour started", tapStart: "Tap: contraction starting", tapStop: "Tap: contraction ended", tapHint: "Tap when a contraction starts, tap again when it ends.",
+    lastCtx: "Last contraction", every: "Every", lasting: "Lasting", inHour: "In last hour", avgGap: "Avg gap", avgLen: "Avg length", startedAgo: "started", rule: "Call rule", ruleHint: "Call when contractions are every ≤ {i} min, last ≥ {d} sec, for {h} h.", ruleMet: "Contractions have been every {i} min or less, lasting {d} sec or more, for {h} h. Call the Birthing Suite now.",
+    ruleMin: "Gap (min)", ruleSec: "Length (sec)", ruleHr: "For (hours)", ctxEmpty: "No contractions yet.", sessionC: "Contractions", gapC: "Gap", addMissed: "Add missed contraction", contacts: "Who to call", suite: "Birthing Suite", teamLead: "Team Leader on duty (if no answer)", doctor: "Dr Karen Sheng (rooms)", emergency: "Emergency",
+    nWaters: "Waters broke", nBleed: "Bleeding", nMove: "Less movement", nHosp: "Left for hospital", labourNote: "Quick notes", avgSoFar: "Based on the last hour. General guide only — if unsure, call.",
   },
   zh: {
     app: "宝宝日记", signin: "登录", email: "邮箱", password: "密码", signinHint: "使用 Iron Ledger 账号登录。你和 Yue 用同一个账号即可共享记录。",
@@ -47,6 +51,10 @@ const I = {
     disclaimer: "以上仅为一般参考，不是医疗建议。如有担心，请联系家庭医生、儿童保健护士或 Healthdirect（1800 022 222）。紧急情况请拨打 000。",
     who: "你是谁？", mom: "妈妈", dad: "爸爸", grandma: "外婆", byL: "记录人",
     breastS: "亲喂", bottle: "奶瓶", by: "", token: "GitHub 令牌", notoken: "未保存到 GitHub — 请在设置中填写令牌",
+    labourTab: "产程", ctx: "宫缩", labour: "产程", startLabour: "开始产程", endLabour: "宝宝出生 / 结束产程", labourOn: "产程开始", tapStart: "点一下：宫缩开始", tapStop: "点一下：宫缩结束", tapHint: "宫缩开始时点一下，结束时再点一下。",
+    lastCtx: "上次宫缩", every: "间隔", lasting: "持续", inHour: "过去 1 小时", avgGap: "平均间隔", avgLen: "平均时长", startedAgo: "开始于", rule: "呼叫标准", ruleHint: "宫缩间隔 ≤ {i} 分钟、持续 ≥ {d} 秒、连续 {h} 小时时呼叫。", ruleMet: "宫缩间隔 ≤ {i} 分钟、持续 ≥ {d} 秒，已满 {h} 小时。请立即致电产房。",
+    ruleMin: "间隔（分）", ruleSec: "持续（秒）", ruleHr: "持续（小时）", ctxEmpty: "还没有宫缩记录。", sessionC: "宫缩记录", gapC: "间隔", addMissed: "补记漏掉的宫缩", contacts: "联系电话", suite: "产房", teamLead: "值班组长（无人接听时）", doctor: "Karen Sheng 医生（诊所）", emergency: "紧急电话",
+    nWaters: "破水", nBleed: "出血", nMove: "胎动减少", nHosp: "已出发去医院", labourNote: "快速备注", avgSoFar: "以过去 1 小时为准，仅供参考 — 不确定就打电话。",
   },
 };
 const P = JSON.parse(localStorage.getItem("bl-prefs") || "{}");
@@ -111,6 +119,7 @@ const T = {
   breast: { ic: "🤱", c: "feed" }, pumped: { ic: "🍼", c: "bottle" }, formula: { ic: "🥛", c: "bottle" }, pump: { ic: "🫙", c: "pump" },
   wet: { ic: "💧", c: "diaper" }, dirty: { ic: "💩", c: "diaper" }, mixed: { ic: "🧷", c: "diaper" },
   sleep: { ic: "🌙", c: "sleep" }, clothes: { ic: "👕", c: "clothes" }, bath: { ic: "🛁", c: "misc" }, med: { ic: "💊", c: "misc" }, tummy: { ic: "🧸", c: "misc" }, note: { ic: "📝", c: "misc" },
+  ctx: { ic: "🔔", c: "labour" }, labour: { ic: "🏥", c: "labour" },
 };
 const isFeed = e => ["breast", "pumped", "formula"].includes(e.t);
 const isDiaper = e => ["wet", "dirty", "mixed"].includes(e.t);
@@ -178,7 +187,7 @@ function editor(e, mode) {
   const sh = document.getElementById("sheet");
   const d = { ...e };
   const draw = () => {
-    const hasEnd = d.t === "breast" || d.t === "sleep" || d.t === "tummy";
+    const hasEnd = ["breast", "sleep", "tummy", "ctx", "labour"].includes(d.t);
     const hasMl = ["pumped", "formula", "pump"].includes(d.t);
     const hasSide = d.t === "breast" || d.t === "pump";
     const types = ["breast", "pumped", "formula", "pump", "wet", "dirty", "mixed", "sleep", "clothes", "bath", "med", "tummy", "note"];
@@ -225,9 +234,9 @@ function render() {
   document.title = t("app");
   if (!S.uid) return;
   const tabs = document.getElementById("tabs");
-  tabs.innerHTML = ["home", "timeline", "insights", "settings"].map(k => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${t(k)}</button>`).join("");
+  tabs.innerHTML = ["home", "timeline", "labour", "insights", "settings"].map(k => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${k === "labour" ? t("labourTab") : t(k)}</button>`).join("");
   tabs.querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); });
-  app.innerHTML = tab === "home" ? home() : tab === "timeline" ? timeline() : tab === "insights" ? insights() : settings();
+  app.innerHTML = tab === "home" ? home() : tab === "timeline" ? timeline() : tab === "labour" ? labourView() : tab === "insights" ? insights() : settings();
   bind();
 }
 function header(title) {
@@ -280,7 +289,7 @@ function summary(list) {
   return `<div class="glass stats"><div><b>${f.length}</b><small>${t("feeds")}</small></div><div><b>${ml}</b><small>${t("ml")}</small></div><div><b>${list.filter(isDiaper).length}</b><small>${t("diapers")}</small></div><div><b>${hm(sleep)}</b><small>${t("sleepT")}</small></div></div>`;
 }
 function timeline() {
-  const all = events().filter(e => e.s > Date.now() - 14 * 864e5);
+  const all = events().filter(e => e.s > Date.now() - 14 * 864e5 && e.t !== "ctx");
   let html = header(t("timeline")) + `<button class="big" style="width:100%" data-add>＋ ${t("addPast")}</button>`;
   if (!all.length) return html + `<div class="empty">${t("empty")}</div>`;
   const days = {}; all.forEach(e => (days[dayKey(e.s)] ||= []).push(e));
@@ -334,11 +343,85 @@ function insights() {
   <p class="sub" style="text-align:center;font-size:12px"><span style="color:var(--feed)">■</span> ${t("feedsDay")} &nbsp; <span style="color:var(--sleep)">■</span> ${t("sleepDay")}</p>
   <p class="sub" style="font-size:12px;margin-top:14px">${t("disclaimer")}</p>`;
 }
+
+/* ---------------- labour / contractions ---------------- */
+const CONTACTS = [
+  ["suite", "Mater North Sydney", ["(02) 9900 7681", "(02) 9900 7682"]],
+  ["teamLead", "", ["0436 661 907"]],
+  ["doctor", "", ["(02) 8904 0677"]],
+  ["emergency", "", ["000"]],
+];
+const tel = n => "tel:" + n.replace(/[^\d+]/g, "");
+const rule = () => ({ i: +(P.rule && P.rule.i) || 5, d: +(P.rule && P.rule.d) || 60, h: +(P.rule && P.rule.h) || 1 });
+const MIN = 6e4;
+// Pure: stats over contractions (events with t:"ctx"), newest first not required.
+function ctxStats(list, now, r) {
+  const cs = list.filter(e => e.t === "ctx").sort((a, b) => a.s - b.s);
+  const done = cs.filter(e => e.e);
+  const win = done.filter(e => e.s >= now - r.h * 60 * MIN);
+  const gaps = win.slice(1).map((e, i) => e.s - win[i].s);
+  const avgGap = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+  const avgLen = win.length ? win.reduce((a, e) => a + (e.e - e.s), 0) / win.length : 0;
+  const covered = win.length >= 2 && win[0].s <= now - (r.h * 60 - 5) * MIN;
+  const met = covered && avgGap > 0 && avgGap <= (r.i + 0.5) * MIN && avgLen >= (r.d - 5) * 1000;
+  return { cs, done, win, avgGap, avgLen, met };
+}
+function labourData() {
+  const now = Date.now(), lab = active("labour");
+  const from = lab ? lab.s : now - 12 * 36e5;
+  const list = events().filter(e => e.t === "ctx" && e.s >= from);
+  return { now, lab, list, st: ctxStats(list, now, rule()) };
+}
+function ctxTap() {
+  if (!WHO) return askWho();
+  const a = active("ctx"), now = Date.now();
+  if (a) put({ ...a, e: now, eby: WHO }); else put({ id: uid(), t: "ctx", s: now, by: WHO });
+  if (navigator.vibrate) navigator.vibrate(a ? [20, 40, 20] : 40);
+}
+function labourToggle() {
+  if (!WHO) return askWho();
+  const lab = active("labour"), now = Date.now(), a = active("ctx");
+  if (lab) { if (a) put({ ...a, e: now }); put({ ...lab, e: now, eby: WHO }); }
+  else put({ id: uid(), t: "labour", s: now, by: WHO });
+}
+function quickNote(k) { if (!WHO) return askWho(); put({ id: uid(), t: "note", s: Date.now(), n: t(k), by: WHO }); toast(t("logged") + " · " + t(k)); }
+let wl = null;
+async function keepAwake() { try { if (tab === "labour" && !document.hidden && !wl && navigator.wakeLock) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch { } }
+const dur = ms => { const s = Math.round(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
+function labourView() {
+  keepAwake();
+  const { now, lab, list, st } = labourData(), r = rule(), a = active("ctx"), last = st.cs.filter(e => e.e).slice(-1)[0];
+  const asc = [...list].sort((x, y) => x.s - y.s);
+  const callList = `<div class="glass contacts">${CONTACTS.map(([k, sub, nums]) => `<div class="crow"><span>${t(k)}${sub ? `<small>${sub}</small>` : ""}</span><span>${nums.map(n => `<a class="pill" href="${tel(n)}">📞 ${n}</a>`).join("")}</span></div>`).join("")}</div>`;
+  const alert = st.met ? `<div class="alert"><b>${fill("ruleMet", { i: r.i, d: r.d, h: r.h })}</b><div class="alertbtns">${CONTACTS[0][2].map(n => `<a class="pill pri" href="${tel(n)}">📞 ${n}</a>`).join("")}</div><small>${t("emergency")}: <a href="tel:000">000</a></small></div>` : "";
+  return header(t("labour")) + alert + `
+  <div class="since">
+    <div class="glass"><div class="lab c-labour">${t("lastCtx")}</div><b>${last ? dur(last.e - last.s) : t("never")}</b><small>${last ? t("startedAgo") + " " + hm(now - last.s) + " " + t("ago") : ""}</small></div>
+    <div class="glass"><div class="lab c-labour">${t("avgGap")}</div><b>${st.win.length > 1 ? hm(st.avgGap) : t("never")}</b><small>${t("inHour")}</small></div>
+    <div class="glass"><div class="lab c-labour">${t("avgLen")}</div><b>${st.win.length ? dur(st.avgLen) : t("never")}</b><small>${st.win.length} · ${t("inHour")}</small></div>
+  </div>
+  <button class="ctxbtn ${a ? "on" : ""}" data-ctx>${a ? `<small>${t("tapStop")}</small><b data-tick="${a.s}">${clock(now - a.s)}</b>` : `<span>🔔</span><b>${t("tapStart")}</b>`}</button>
+  <p class="sub" style="text-align:center">${t("tapHint")}<br>${fill("ruleHint", { i: r.i, d: r.d, h: r.h })}</p>
+  <div class="row"><button class="big" data-labour>${lab ? t("endLabour") : t("startLabour")}</button></div>
+  <div class="sec">${t("labourNote")}</div>
+  <div class="seg">${["nWaters", "nBleed", "nMove", "nHosp"].map(k => `<button data-note="${k}">${t(k)}</button>`).join("")}</div>
+  <div class="sec">${t("contacts")}</div>${callList}
+  <div class="sec">${t("sessionC")} (${list.length})</div>
+  ${asc.length ? `<div class="glass list">${[...asc].reverse().map(e => { const i = asc.indexOf(e); return `<button class="ev c-labour" data-ed="${e.id}"><span class="ic">🔔</span><span class="grow">${e.e ? dur(e.e - e.s) : "…"}<small>${i ? t("gapC") + " " + hm(e.s - asc[i - 1].s) : ""}${e.by ? " · " + t(e.by) : ""}</small></span><time>${tm(e.s)}</time></button>`; }).join("")}</div>` : `<div class="empty">${t("ctxEmpty")}</div>`}
+  <div class="row"><button class="big" data-addctx>＋ ${t("addMissed")}</button><button class="big" data-ctxcsv>⤓ CSV</button></div>
+  <p class="sub" style="font-size:12px;margin-top:14px">${t("avgSoFar")} ${t("disclaimer")}</p>`;
+}
+function ctxCsv() {
+  const { list } = labourData(), asc = [...list].sort((a, b) => a.s - b.s);
+  const rows = [["start", "end", "duration_s", "gap_from_prev_start_s"], ...asc.map((e, i) => [new Date(e.s).toISOString(), e.e ? new Date(e.e).toISOString() : "", e.e ? Math.round((e.e - e.s) / 1000) : "", i ? Math.round((e.s - asc[i - 1].s) / 1000) : ""])];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" })); a.download = "contractions.csv"; a.click();
+}
 function settings() {
   return header(t("settings")) + `<div class="set"><div class="glass">
     <div class="item"><span>${t("language")}</span><div class="seg" style="width:180px"><button data-lang="en" class="${P.lang === "en" ? "on" : ""}">English</button><button data-lang="zh" class="${P.lang === "zh" ? "on" : ""}">中文</button></div></div>
     <div class="item"><span>${t("babyName")}</span><input id="bn" style="width:170px" value="${esc(P.name || "")}"></div>
     <div class="item"><span>${t("birth")}</span><input id="bd" type="date" style="width:170px" value="${esc(P.birth || "")}"></div>
+    <div class="item"><span>${t("rule")}</span><span class="rule"><input id="ri" type="number" inputmode="numeric" title="${t("ruleMin")}" value="${rule().i}"><input id="rd" type="number" inputmode="numeric" title="${t("ruleSec")}" value="${rule().d}"><input id="rh" type="number" inputmode="numeric" title="${t("ruleHr")}" value="${rule().h}"></span></div>
     <div class="item"><span>${t("token")}</span><input id="tk" type="password" style="width:170px" placeholder="github_pat_…" value="${esc(tok())}"></div>
     <div class="item"><span>${t("syncNow")}</span><button class="pill" data-sync>↻</button></div>
     <div class="item"><span>${t("export")}</span><button class="pill" data-csv>⤓</button></div>
@@ -358,6 +441,13 @@ function bind() {
   const bn = app.querySelector("#bn"); if (bn) bn.onchange = () => { P.name = bn.value.trim(); P.su = Date.now(); savePrefs(); S.dirty.add("settings"); schedule(); };
   const tk = app.querySelector("#tk"); if (tk) tk.onchange = () => { localStorage.setItem("bl-token", tk.value.trim()); schedule(10); };
   const sy = app.querySelector("[data-sync]"); if (sy) sy.onclick = async () => { await push(); await pull(); };
+  const sr = () => { P.rule = { i: +app.querySelector("#ri").value || 5, d: +app.querySelector("#rd").value || 60, h: +app.querySelector("#rh").value || 1 }; savePrefs(); };
+  ["#ri", "#rd", "#rh"].forEach(q => { const el = app.querySelector(q); if (el) el.onchange = sr; });
+  const cb = app.querySelector("[data-ctx]"); if (cb) cb.onclick = ctxTap;
+  const lb = app.querySelector("[data-labour]"); if (lb) lb.onclick = labourToggle;
+  app.querySelectorAll("[data-note]").forEach(b => b.onclick = () => quickNote(b.dataset.note));
+  const ac = app.querySelector("[data-addctx]"); if (ac) ac.onclick = () => editor({ id: uid(), t: "ctx", s: Date.now() - 3 * MIN, e: Date.now() - 2 * MIN }, "tap");
+  const cc = app.querySelector("[data-ctxcsv]"); if (cc) cc.onclick = ctxCsv;
   const csv = app.querySelector("[data-csv]"); if (csv) csv.onclick = exportCsv;
 }
 function exportCsv() {
@@ -368,7 +458,8 @@ function exportCsv() {
 setInterval(() => {
   document.querySelectorAll("[data-tick]").forEach(el => el.textContent = clock(Date.now() - +el.dataset.tick));
 }, 1000);
-setInterval(() => { if (tab === "home" && !document.body.classList.contains("sheet-open")) render(); }, 30000);
+setInterval(() => { if ((tab === "home" || tab === "labour") && !document.body.classList.contains("sheet-open")) render(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
 
 /* ---------------- start ---------------- */
 S.uid = "local";
