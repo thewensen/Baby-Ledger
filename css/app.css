@@ -1,5 +1,5 @@
 :root{--bg:#0b0d14;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.09);--tx:#f2f3f7;--mut:#8d93a6;--acc:#8fa8ff;
---feed:#ff9fb8;--bottle:#ffc27a;--pump:#c69cff;--dia:#7fd6c2;--sleep:#8fa8ff;--wear:#f7e07a;--misc:#a8b0c2;--r:20px;
+--feed:#ff9fb8;--bottle:#ffc27a;--pump:#c69cff;--dia:#7fd6c2;--sleep:#8fa8ff;--wear:#f7e07a;--misc:#a8b0c2;--labour:#ff7a7a;--r:20px;
 font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB",system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);min-height:100%}
@@ -90,3 +90,15 @@ body.sheet-open .sheet{transform:none}body.sheet-open .sheet-bg{opacity:1;pointe
 [data-theme=light] .toast{background:#fff;box-shadow:0 6px 20px rgba(20,25,50,.12)}
 [data-theme=light] .btn .tag{color:#fff}[data-theme=light] .flag{color:#b86a00}
 .who{display:flex;flex-direction:column;gap:10px}.who .big{font-size:18px;text-align:left;padding:16px}.me{color:var(--acc);font-weight:600;font-size:14px;padding:0}
+
+.c-labour{--c:var(--labour)}.lab.c-labour{color:var(--labour)}
+.ctxbtn{width:100%;min-height:220px;border-radius:32px;background:color-mix(in srgb,var(--labour) 22%,transparent);border:2px solid var(--labour);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:6px 0 10px;transition:transform .1s}
+.ctxbtn:active{transform:scale(.97)}.ctxbtn span{font-size:56px;line-height:1}.ctxbtn b{font-size:30px;font-variant-numeric:tabular-nums}
+.ctxbtn.on{background:var(--labour);color:#1a0b0b}.ctxbtn.on b{font-size:56px}
+.alert{background:#ff4d4d;color:#190606;border-radius:var(--r);padding:14px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.alert a{color:inherit;font-weight:700}.alertbtns{display:flex;gap:8px;flex-wrap:wrap}.alert .pill.pri{background:#190606;color:#fff}
+.contacts{padding:4px 14px}.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.crow:last-child{border-bottom:0}.crow small{display:block;color:var(--mut);font-size:12px}.crow>span:last-child{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.crow a{color:var(--tx);text-decoration:none}
+.rule{display:flex;gap:6px}.rule input{width:56px;padding:8px;text-align:center}
+@media(max-width:400px){.tabs button{padding:10px 11px;font-size:13px}}
