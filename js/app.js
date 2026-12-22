@@ -234,7 +234,14 @@ function render() {
   document.title = t("app");
   if (!S.uid) return;
   const tabs = document.getElementById("tabs");
-  tabs.innerHTML = ["home", "timeline", "labour", "insights", "settings"].map(k => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${k === "labour" ? t("labourTab") : t(k)}</button>`).join("");
+  const TAB_ICONS = {
+    home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+    timeline: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    labour: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    insights: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'
+  };
+  tabs.innerHTML = ["home", "timeline", "labour", "insights", "settings"].map(k => { const l = k === "labour" ? t("labourTab") : t(k); return `<button data-tab="${k}" class="${tab === k ? "on" : ""}" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[k]}</svg></button>`; }).join("");
   tabs.querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); });
   app.innerHTML = tab === "home" ? home() : tab === "timeline" ? timeline() : tab === "labour" ? labourView() : tab === "insights" ? insights() : settings();
   bind();
