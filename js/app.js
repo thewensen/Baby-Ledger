@@ -24,7 +24,7 @@ const I = {
     fLow: "Only {n} feeds in 24 h — newborns usually feed 8–12 times a day.", wLow: "{n} wet nappies in 24 h — expected at least {x} at this age.", dLow: "{n} dirty nappies in 24 h — expected at least {x} at this age.",
     gap: "No feed for {h} — young newborns usually feed every 1–3 hours.", side: "Left/right breast time is lopsided ({l}% left) — try starting on the other side.", noSleep: "No sleep logged in the last 6 hours while awake.",
     disclaimer: "These are general guidelines, not medical advice. If you're worried, call your GP, child health nurse or Healthdirect (1800 022 222). In an emergency call 000.",
-    who: "Who are you?", mom: "Mum", dad: "Dad", grandma: "Grandma (maternal)", byL: "Logged by",
+    who: "Who are you?", mom: "Mum", dad: "Dad", grandma: "Grandma (maternal)", grandpa: "Grandpa (maternal)", byL: "Logged by",
     breastS: "Breast", bottle: "Bottle", by: "by", token: "GitHub token", notoken: "Not saved to GitHub — add token in Settings",
     labourTab: "Labour", ctx: "Contraction", labour: "Labour", startLabour: "Start labour", endLabour: "Baby born / end labour", labourOn: "Labour started", tapStart: "Tap: contraction starting", tapStop: "Tap: contraction ended", tapHint: "Tap when a contraction starts, tap again when it ends.",
     lastCtx: "Last contraction", every: "Every", lasting: "Lasting", inHour: "In last hour", avgGap: "Avg gap", avgLen: "Avg length", startedAgo: "started", rule: "Call rule", ruleHint: "Call when contractions are every ≤ {i} min, last ≥ {d} sec, for {h} h.", ruleMet: "Contractions have been every {i} min or less, lasting {d} sec or more, for {h} h. Call the Birthing Suite now.",
@@ -49,7 +49,7 @@ const I = {
     fLow: "24 小时内只喂了 {n} 次 — 新生儿通常每天喂 8–12 次。", wLow: "24 小时内 {n} 片湿尿布 — 这个阶段应至少 {x} 片。", dLow: "24 小时内 {n} 次便便 — 这个阶段应至少 {x} 次。",
     gap: "已经 {h} 没有喂奶 — 小月龄新生儿通常每 1–3 小时喂一次。", side: "左右侧亲喂时间不平衡（左侧 {l}%）— 下次可从另一侧开始。", noSleep: "过去 6 小时一直醒着，没有睡眠记录。",
     disclaimer: "以上仅为一般参考，不是医疗建议。如有担心，请联系家庭医生、儿童保健护士或 Healthdirect（1800 022 222）。紧急情况请拨打 000。",
-    who: "你是谁？", mom: "妈妈", dad: "爸爸", grandma: "外婆", byL: "记录人",
+    who: "你是谁？", mom: "妈妈", dad: "爸爸", grandma: "外婆", grandpa: "外公", byL: "记录人",
     breastS: "亲喂", bottle: "奶瓶", by: "", token: "GitHub 令牌", notoken: "未保存到 GitHub — 请在设置中填写令牌",
     labourTab: "产程", ctx: "宫缩", labour: "产程", startLabour: "开始产程", endLabour: "宝宝出生 / 结束产程", labourOn: "产程开始", tapStart: "点一下：宫缩开始", tapStop: "点一下：宫缩结束", tapHint: "宫缩开始时点一下，结束时再点一下。",
     lastCtx: "上次宫缩", every: "间隔", lasting: "持续", inHour: "过去 1 小时", avgGap: "平均间隔", avgLen: "平均时长", startedAgo: "开始于", rule: "呼叫标准", ruleHint: "宫缩间隔 ≤ {i} 分钟、持续 ≥ {d} 秒、连续 {h} 小时时呼叫。", ruleMet: "宫缩间隔 ≤ {i} 分钟、持续 ≥ {d} 秒，已满 {h} 小时。请立即致电产房。",
@@ -224,7 +224,7 @@ const app = document.getElementById("app");
 let WHO = null, hiddenAt = 0;
 function askWho() {
   const sh = document.getElementById("sheet");
-  sh.innerHTML = `<h2>👋 ${t("who")}</h2><div class="who">${["mom", "dad", "grandma"].map(k => `<button class="big" data-w="${k}">${{ mom: "👩", dad: "👨", grandma: "👵" }[k]} ${t(k)}</button>`).join("")}</div>`;
+  sh.innerHTML = `<h2>👋 ${t("who")}</h2><div class="who">${["mom", "dad", "grandma", "grandpa"].map(k => `<button class="big" data-w="${k}">${{ mom: "👩", dad: "👨", grandma: "👵", grandpa: "👴" }[k]} ${t(k)}</button>`).join("")}</div>`;
   sh.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { WHO = b.dataset.w; document.body.classList.remove("sheet-open", "must"); render(); });
   document.body.classList.add("sheet-open", "must");
 }
